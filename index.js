@@ -1,38 +1,16 @@
 import express from 'express';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { MongoClient } from 'mongodb';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 3000;
-const MONGO_URI =
-    process.env.MONGO_URI ||
-    'mongodb+srv://herovimuvimu_db_user:6aKwpHpZM34o2Kf0@cluster0.v4q1fn8.mongodb.net/MAIRADB';
-const SETTINGS_MONGO_URI = process.env.SETTINGS_MONGO_URI || MONGO_URI;
 const ADMIN_PASS = process.env.ADMIN_PASS || 'miyora2026';
-
-const mainClient = new MongoClient(MONGO_URI, { maxPoolSize: 5 });
-const settingsClient = new MongoClient(SETTINGS_MONGO_URI, { maxPoolSize: 5 });
-
-let mainDb;
-let settingsDb;
-
-const connectDbs = async () => {
-    if (!mainDb) {
-        await mainClient.connect();
-        mainDb = mainClient.db('MAIRADB');
-    }
-    if (!settingsDb) {
-        await settingsClient.connect();
-        settingsDb = settingsClient.db('MIYORA_SETTINGS');
-    }
-};
 
 const authCheck = (req, res, next) => {
     const pass = req.headers['x-admin-pass'] || req.query.pass;
@@ -42,125 +20,126 @@ const authCheck = (req, res, next) => {
     next();
 };
 
-const getStatusCollections = async (db) => {
-    const cols = await db.listCollections().toArray();
-    return cols
-        .map((c) => c.name)
-        .filter((name) => /^status\d+$/i.test(name))
-        .sort((a, b) => {
-            const nA = parseInt(a.replace(/\D/g, ''), 10) || 0;
-            const nB = parseInt(b.replace(/\D/g, ''), 10) || 0;
-            return nA - nB;
-        });
+const normalizeUrl = (raw = '') => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return null;
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    try {
+        return new URL(withProto).toString().replace(/\/+$/, '');
+    } catch {
+        return null;
+    }
 };
 
-app.get('/api/overview', authCheck, async (req, res) => {
-    try {
-        await connectDbs();
+// තනි App URL එකකින් එහි run වෙන sessions ගණන ගන්නා helper
+const checkSingleAppSessions = async (rawUrl, idx) => {
+    const cleanUrl = normalizeUrl(rawUrl);
+    if (!cleanUrl) {
+        return {
+            index: idx + 1,
+            url: rawUrl,
+            online: false,
+            runningSessions: 0,
+            startingSessions: 0,
+            error: 'Invalid URL'
+        };
+    }
 
-        const statusColNames = await getStatusCollections(mainDb);
-        const logsCol = mainDb.collection('miyora_request_logs');
-        const settingsCol = settingsDb.collection('miyora_bot_settings');
+    const endpoints = [
+        `${cleanUrl}/api/sessions-count`,
+        `${cleanUrl}/api/status`,
+        `${cleanUrl}/sessions`
+    ];
 
-        const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const staleCutoff = new Date(Date.now() - 12 * 60 * 1000);
+    for (const ep of endpoints) {
+        try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 7000);
 
-        const [settingsDocs, requests24h, totalRequests, topCommands, hourlyStats] = await Promise.all([
-            settingsCol.find({}).toArray(),
-            logsCol.countDocuments({ createdAt: { $gte: last24h } }),
-            logsCol.countDocuments(),
-            logsCol.aggregate([
-                { $group: { _id: '$command', count: { $sum: 1 } } },
-                { $sort: { count: -1 } },
-                { $limit: 7 }
-            ]).toArray(),
-            logsCol.aggregate([
-                { $match: { createdAt: { $gte: last24h } } },
-                { $group: { _id: '$hourBucket', count: { $sum: 1 } } },
-                { $sort: { _id: 1 } }
-            ]).toArray()
-        ]);
-
-        const settingsMap = new Map(
-            settingsDocs.map((d) => [String(d.ownerNumber || '').replace(/\D/g, ''), d.settings || {}])
-        );
-
-        let allBotCount = 0;
-        let onlineBotCount = 0;
-        const appStats = [];
-        const sessions = [];
-
-        for (const colName of statusColNames) {
-            const docs = await mainDb
-                .collection(colName)
-                .find({}, { projection: { sid: 0 } })
-                .toArray();
-
-            let colOnline = 0;
-
-            for (const doc of docs) {
-                const ownerNumber = String(doc.ownerNumber || '').replace(/\D/g, '');
-                const st = settingsMap.get(ownerNumber) || {};
-
-                const mapObj = doc.sasiya_deta_map || {};
-                const hasRecentHeartbeat = Object.values(mapObj).some(
-                    (dt) => dt && new Date(dt) >= staleCutoff
-                );
-
-                const isOnline = doc.status === 1 || hasRecentHeartbeat;
-                if (isOnline) {
-                    colOnline++;
-                    onlineBotCount++;
-                }
-
-                sessions.push({
-                    appCollection: colName,
-                    ownerNumber,
-                    status: isOnline ? 1 : 0,
-                    botName: st.name || 'MIYORA MD',
-                    mode: st.mode || 'public',
-                    prefix: st.prefix || '.',
-                    lastSeen: doc.lastSeen || null
-                });
-            }
-
-            allBotCount += docs.length;
-            appStats.push({
-                appName: colName,
-                totalBots: docs.length,
-                onlineBots: colOnline,
-                offlineBots: Math.max(0, docs.length - colOnline)
+            const res = await fetch(ep, {
+                signal: controller.signal,
+                headers: { accept: 'application/json' }
             });
+            clearTimeout(timer);
+
+            if (!res.ok) continue;
+
+            const data = await res.json();
+            const running = Number(
+                data.runningSessions ??
+                data.sessionsCount ??
+                data.onlineBots ??
+                data.onlineBotCount ??
+                0
+            );
+            const starting = Number(data.startingSessions ?? data.startingBots ?? 0);
+
+            return {
+                index: idx + 1,
+                url: cleanUrl,
+                appName: data.appName || `App ${idx + 1}`,
+                online: true,
+                runningSessions: Number.isFinite(running) ? running : 0,
+                startingSessions: Number.isFinite(starting) ? starting : 0,
+                error: null
+            };
+        } catch {
+            // Try next endpoint
+        }
+    }
+
+    return {
+        index: idx + 1,
+        url: cleanUrl,
+        appName: `App ${idx + 1}`,
+        online: false,
+        runningSessions: 0,
+        startingSessions: 0,
+        error: 'Unreachable / Timeout'
+    };
+};
+
+app.post('/api/check-bulk', authCheck, async (req, res) => {
+    try {
+        const urls = Array.isArray(req.body?.urls) ? req.body.urls : [];
+        const cleanList = urls
+            .map((u) => String(u || '').trim())
+            .filter(Boolean)
+            .slice(0, 200); // 110+ URLs support
+
+        if (cleanList.length === 0) {
+            return res.status(400).json({ error: 'Paste at least 1 App URL' });
+        }
+
+        const results = [];
+        const batchSize = 15;
+
+        for (let i = 0; i < cleanList.length; i += batchSize) {
+            const chunk = cleanList.slice(i, i + batchSize);
+            const chunkRes = await Promise.all(
+                chunk.map((u, offset) => checkSingleAppSessions(u, i + offset))
+            );
+            results.push(...chunkRes);
+        }
+
+        let allRunningSessionsCount = 0;
+        let allStartingSessionsCount = 0;
+        let reachCount = 0;
+
+        for (const r of results) {
+            allRunningSessionsCount += r.runningSessions;
+            allStartingSessionsCount += r.startingSessions;
+            if (r.online) reachCount++;
         }
 
         res.json({
-            allBotCount,
-            onlineBotCount,
-            offlineBotCount: Math.max(0, allBotCount - onlineBotCount),
-            requests24h,
-            totalRequests,
-            appStats,
-            sessions,
-            topCommands,
-            hourlyStats
+            totalAppsChecked: results.length,
+            reachableApps: reachCount,
+            allRunningSessionsCount,
+            allStartingSessionsCount,
+            allCount: allRunningSessionsCount,
+            apps: results
         });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.delete('/api/session/:colName/:ownerNumber', authCheck, async (req, res) => {
-    try {
-        await connectDbs();
-        const colName = String(req.params.colName || '').trim();
-        const ownerNumber = String(req.params.ownerNumber || '').replace(/\D/g, '');
-
-        if (!/^status\d+$/i.test(colName) || !ownerNumber) {
-            return res.status(400).json({ error: 'Invalid request' });
-        }
-
-        await mainDb.collection(colName).deleteMany({ ownerNumber });
-        res.json({ ok: true, colName, deleted: ownerNumber });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -171,5 +150,5 @@ app.get('*', (req, res) => {
 });
 
 app.listen(PORT, () => {
-    console.log(`🚀 MIYORA Admin Panel live on port ${PORT}`);
+    console.log(`🚀 Bulk URL Session Counter running on port ${PORT}`);
 });
