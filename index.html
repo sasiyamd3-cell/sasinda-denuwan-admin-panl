@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIYORA MD — Command Center</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #050811;
+      --panel: rgba(13, 20, 36, 0.85);
+      --border: rgba(56, 189, 248, 0.18);
+      --cyan: #38bdf8;
+      --purple: #a855f7;
+      --green: #22c55e;
+      --red: #f43f5e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: radial-gradient(circle at top right, #0f1c38 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 22px;
+    }
+    .container { max-width: 1260px; margin: 0 auto; }
+
+    /* Login Card */
+    #loginView {
+      max-width: 380px;
+      margin: 110px auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: 0 0 35px rgba(56, 189, 248, 0.12);
+      backdrop-filter: blur(12px);
+    }
+    .brand { font-size: 22px; font-weight: 800; letter-spacing: 1px; color: var(--cyan); text-shadow: 0 0 14px rgba(56,189,248,0.45); }
+    .sub { font-size: 13px; color: var(--muted); margin-top: 6px; margin-bottom: 20px; }
+    input, select {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: #070c18;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba(56,189,248,0.25); }
+    .btn-neon {
+      width: 100%;
+      margin-top: 14px;
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #7c3aed);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+    }
+    .btn-neon:hover { opacity: 0.92; }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: var(--green);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    /* Stat Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      backdrop-filter: blur(10px);
+    }
+    .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+    .kpi-val { font-size: 30px; font-weight: 800; margin-top: 8px; }
+    .c-cyan { color: var(--cyan); }
+    .c-green { color: var(--green); text-shadow: 0 0 12px rgba(34,197,94,0.35); }
+    .c-red { color: var(--red); }
+    .c-purple { color: var(--purple); }
+
+    /* Per-App Grid */
+    .section-title { font-size: 14px; font-weight: 700; color: var(--cyan); margin-bottom: 12px; letter-spacing: 0.5px; }
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .app-box {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .app-name { font-weight: 700; font-size: 15px; color: #fff; margin-bottom: 6px; }
+    .app-meta { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    /* Charts */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 820px) { .charts-row { grid-template-columns: 1fr; } }
+
+    /* Filter Bar & Table */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .filter-bar input { flex: 2; min-width: 200px; }
+    .filter-bar select { flex: 1; min-width: 150px; }
+    .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border); background: var(--panel); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid rgba(148,163,184,0.12); font-size: 13px; }
+    th { background: rgba(15, 23, 42, 0.95); color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 0.6px; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-on { background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.35); }
+    .b-off { background: rgba(244,63,94,0.15); color: var(--red); border: 1px solid rgba(244,63,94,0.35); }
+    .btn-del { background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); padding: 5px 11px; border-radius: 7px; cursor: pointer; font-size: 12px; }
+    .btn-del:hover { background: var(--red); color: #fff; }
+    .btn-logout { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- Login Screen -->
+  <div id="loginView">
+    <div class="brand">⚡ MIYORA MD</div>
+    <div class="sub">Multi-App Session & Analytics Console</div>
+    <input type="password" id="passInput" placeholder="Enter Admin Password" onkeydown="if(event.key==='Enter') doLogin()" />
+    <button class="btn-neon" onclick="doLogin()">UNLOCK CONSOLE</button>
+  </div>
+
+  <!-- Dashboard Screen -->
+  <div class="container" id="dashView" style="display:none;">
+    <div class="topbar">
+      <div>
+        <div class="brand">⚡ MIYORA MD — ADMIN CONSOLE</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:3px;">Real-time MongoDB Multi-App Tracker</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="live-pill"><span class="dot"></span> DB SYNC ACTIVE</span>
+        <button class="btn-logout" onclick="logoutPanel()">Logout</button>
+      </div>
+    </div>
+
+    <!-- Top KPIs -->
+    <div class="kpi-grid">
+      <div class="card"><div class="kpi-label">All Bot Count</div><div class="kpi-val c-cyan" id="allBotCount">0</div></div>
+      <div class="card"><div class="kpi-label">Online Bots (status: 1)</div><div class="kpi-val c-green" id="onlineBotCount">0</div></div>
+      <div class="card"><div class="kpi-label">Offline Bots (status: 0)</div><div class="kpi-val c-red" id="offlineBotCount">0</div></div>
+      <div class="card"><div class="kpi-label">24h Commands</div><div class="kpi-val c-purple" id="requests24h">0</div></div>
+      <div class="card"><div class="kpi-label">All-Time Commands</div><div class="kpi-val" id="totalRequests">0</div></div>
+    </div>
+
+    <!-- App Collections Breakdown -->
+    <div class="section-title">📡 APP COLLECTIONS BREAKDOWN (status1, status2...)</div>
+    <div class="apps-grid" id="appGrid"></div>
+
+    <!-- Analytics Charts -->
+    <div class="charts-row">
+      <div class="card">
+        <div class="section-title">📈 HOURLY TRAFFIC (LAST 24H)</div>
+        <canvas id="trafficChart" height="105"></canvas>
+      </div>
+      <div class="card">
+        <div class="section-title">🔥 TOP COMMANDS</div>
+        <canvas id="cmdChart" height="205"></canvas>
+      </div>
+    </div>
+
+    <!-- Sessions Table -->
+    <div class="section-title">🤖 ALL REGISTERED SESSIONS</div>
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="Search owner number or bot name..." oninput="renderTable()" />
+      <select id="appFilter" onchange="renderTable()">
+        <option value="ALL">All Apps (Collections)</option>
+      </select>
+      <select id="statusFilter" onchange="renderTable()">
+        <option value="ALL">All Status</option>
+        <option value="1">Online Only (1)</option>
+        <option value="0">Offline Only (0)</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>App DB</th>
+            <th>Owner Number</th>
+            <th>Bot Name</th>
+            <th>Status</th>
+            <th>Mode / Prefix</th>
+            <th>Last Seen</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="sessionRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let adminPass = localStorage.getItem('miyora_admin_pass') || '';
+    let allSessionsCache = [];
+    let trafficChart = null;
+    let cmdChart = null;
+
+    if (adminPass) showDashboard();
+
+    function doLogin() {
+      const val = document.getElementById('passInput').value.trim();
+      if (!val) return;
+      adminPass = val;
+      localStorage.setItem('miyora_admin_pass', val);
+      showDashboard();
+    }
+
+    function logoutPanel() {
+      localStorage.removeItem('miyora_admin_pass');
+      location.reload();
+    }
+
+    function showDashboard() {
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('dashView').style.display = 'block';
+      fetchOverview();
+      setInterval(fetchOverview, 30000);
+    }
+
+    async function fetchOverview() {
+      try {
+        const res = await fetch('/api/overview', { headers: { 'x-admin-pass': adminPass } });
+        if (res.status === 401) {
+          alert('Invalid Admin Password!');
+          logoutPanel();
+          return;
+        }
+        const data = await res.json();
+
+        document.getElementById('allBotCount').textContent = data.allBotCount ?? 0;
+        document.getElementById('onlineBotCount').textContent = data.onlineBotCount ?? 0;
+        document.getElementById('offlineBotCount').textContent = data.offlineBotCount ?? 0;
+        document.getElementById('requests24h').textContent = data.requests24h ?? 0;
+        document.getElementById('totalRequests').textContent = data.totalRequests ?? 0;
+
+        // Render App Cards + Populate Dropdown
+        const appSelect = document.getElementById('appFilter');
+        const currentAppVal = appSelect.value;
+        appSelect.innerHTML = '<option value="ALL">All Apps (Collections)</option>' +
+          (data.appStats || []).map(a => `<option value="${a.appName}">${a.appName} (${a.onlineBots}/${a.totalBots})</option>`).join('');
+        appSelect.value = currentAppVal || 'ALL';
+
+        document.getElementById('appGrid').innerHTML = (data.appStats || []).map(a => `
+          <div class="app-box">
+            <div class="app-name">📦 ${a.appName}</div>
+            <div class="app-meta">
+              <span>Total: <b>${a.totalBots}</b></span>
+              <span style="color:var(--green);">Online: <b>${a.onlineBots}</b></span>
+            </div>
+          </div>
+        `).join('') || '<div style="color:var(--muted); font-size:13px;">No status collections found</div>';
+
+        allSessionsCache = data.sessions || [];
+        renderTable();
+        renderCharts(data.hourlyStats || [], data.topCommands || []);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const appF = document.getElementById('appFilter').value;
+      const stF = document.getElementById('statusFilter').value;
+
+      const filtered = allSessionsCache.filter(s => {
+        if (appF !== 'ALL' && s.appCollection !== appF) return false;
+        if (stF !== 'ALL' && String(s.status) !== stF) return false;
+        if (q && !s.ownerNumber.includes(q) && !(s.botName || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById('sessionRows').innerHTML = filtered.map(s => `
+        <tr>
+          <td><b style="color:var(--cyan);">${s.appCollection}</b></td>
+          <td>+${s.ownerNumber}</td>
+          <td>${s.botName}</td>
+          <td><span class="badge ${s.status === 1 ? 'b-on' : 'b-off'}">${s.status === 1 ? 'ONLINE (1)' : 'OFFLINE (0)'}</span></td>
+          <td>${s.mode} · <code>${s.prefix}</code></td>
+          <td>${s.lastSeen ? new Date(s.lastSeen).toLocaleTimeString() : 'N/A'}</td>
+          <td><button class="btn-del" onclick="deleteSession('${s.appCollection}', '${s.ownerNumber}')">Delete</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" style="text-align:center; color:var(--muted);">No matching sessions</td></tr>';
+    }
+
+    function renderCharts(hourly, cmds) {
+      if (trafficChart) trafficChart.destroy();
+      if (cmdChart) cmdChart.destroy();
+
+      trafficChart = new Chart(document.getElementById('trafficChart'), {
+        type: 'line',
+        data: {
+          labels: hourly.map(h => (h._id || '').slice(11) + ':00'),
+          datasets: [{
+            label: 'Commands / Hour',
+            data: hourly.map(h => h.count),
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.14)',
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }
+          }
+        }
+      });
+
+      cmdChart = new Chart(document.getElementById('cmdChart'), {
+        type: 'doughnut',
+        data: {
+          labels: cmds.map(c => '.' + c._id),
+          datasets: [{
+            data: cmds.map(c => c.count),
+            backgroundColor: ['#38bdf8', '#a855f7', '#22c55e', '#f59e0b', '#f43f5e', '#14b8a6', '#6366f1'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 11 } } }
+        }
+      });
+    }
+
+    async function deleteSession(colName, ownerNumber) {
+      if (!confirm(`Delete +${ownerNumber} from ${colName}?`)) return;
+      await fetch(`/api/session/${colName}/${ownerNumber}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-pass': adminPass }
+      });
+      fetchOverview();
+    }
+  </script>
+</body>
+</html>
