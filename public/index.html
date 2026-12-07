@@ -1,454 +1,670 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MIYORA MD — 6-Month Analytics & 10-App Command</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <style>
-    :root {
-      --bg: #050811;
-      --card: rgba(13, 20, 36, 0.92);
-      --border: rgba(56, 189, 248, 0.22);
-      --cyan: #38bdf8;
-      --green: #22c55e;
-      --red: #f43f5e;
-      --purple: #a855f7;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-    body {
-      background: radial-gradient(circle at top right, #101e3d 0%, var(--bg) 55%);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 20px;
-    }
-    .wrap { max-width: 1320px; margin: 0 auto; }
-
-    #loginBox {
-      max-width: 370px; margin: 120px auto; background: var(--card);
-      border: 1px solid var(--border); border-radius: 16px; padding: 28px; text-align: center;
-    }
-    .brand { font-size: 22px; font-weight: 800; color: var(--cyan); text-shadow: 0 0 14px rgba(56,189,248,0.4); }
-    .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    input {
-      width: 100%; background: #070c18; color: #fff;
-      border: 1px solid rgba(148,163,184,0.24); border-radius: 9px;
-      padding: 9px 12px; font-size: 13px; outline: none;
-    }
-    input:focus { border-color: var(--cyan); }
-
-    .top {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--border);
-    }
-    .btn {
-      border: none; border-radius: 9px; padding: 9px 15px; font-weight: 700;
-      cursor: pointer; font-size: 12px;
-    }
-    .btn-primary { background: linear-gradient(135deg, #0284c7, #7c3aed); color: #fff; }
-    .btn-save { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
-    .btn-ghost { background: rgba(148, 163, 184, 0.14); color: var(--text); }
-    .btn-view { background: rgba(56, 189, 248, 0.16); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.35); padding: 6px 11px; }
-
-    .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 14px; margin-bottom: 20px;
-    }
-    .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 18px; margin-bottom: 20px;
-    }
-    .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; }
-    .kpi-num { font-size: 30px; font-weight: 800; margin-top: 8px; }
-    .c-cyan { color: var(--cyan); }
-    .c-green { color: var(--green); }
-    .c-red { color: var(--red); }
-    .c-purple { color: var(--purple); }
-
-    .analytics-header {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; margin-bottom: 14px;
-    }
-    .range-tabs { display: flex; gap: 6px; background: #070c18; padding: 4px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.2); }
-    .tab-btn {
-      background: transparent; color: var(--muted); border: none; border-radius: 7px;
-      padding: 6px 14px; font-size: 12px; font-weight: 800; cursor: pointer;
-    }
-    .tab-btn.active { background: linear-gradient(135deg, #0284c7, #7c3aed); color: #fff; }
-    .analytics-main { display: grid; grid-template-columns: 2.6fr 1fr; gap: 18px; align-items: stretch; }
-    @media (max-width: 920px) { .analytics-main { grid-template-columns: 1fr; } }
-    .chart-box-lg { position: relative; height: 340px; width: 100%; }
-    .chart-box-pie { position: relative; height: 250px; width: 100%; }
-    .mini-stats {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;
-    }
-    .mini-stat {
-      background: #070c18; border: 1px solid rgba(148,163,184,0.16);
-      border-radius: 10px; padding: 10px 12px;
-    }
-    .mini-val { font-size: 18px; font-weight: 800; color: var(--cyan); margin-top: 3px; }
-
-    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid rgba(148,163,184,0.14); }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 11px 14px; border-bottom: 1px solid rgba(148,163,184,0.1); font-size: 13px; text-align: left; }
-    th { background: rgba(15, 23, 42, 0.95); color: var(--muted); font-size: 11px; text-transform: uppercase; }
-    .st-on { color: var(--green); font-weight: 700; }
-    .st-off { color: var(--red); font-weight: 700; }
-
-    .url-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 10px; margin-top: 12px;
-    }
-    .url-row { display: flex; gap: 8px; align-items: center; }
-    .url-tag { font-size: 12px; font-weight: 700; color: var(--cyan); min-width: 56px; }
-
-    .modal-bg {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
-      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
-    }
-    .modal-card {
-      background: #0b1220; border: 1px solid var(--border); border-radius: 14px;
-      width: 100%; max-width: 640px; max-height: 80vh; overflow-y: auto; padding: 20px;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIYORA MD — Sakura Control Center</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+  --bg:#070914;
+  --panel:rgba(17,22,42,.88);
+  --panel2:#0d1326;
+  --line:rgba(168,85,247,.22);
+  --pink:#f472b6;
+  --cyan:#67e8f9;
+  --purple:#a78bfa;
+  --green:#4ade80;
+  --red:#fb7185;
+  --muted:#94a3b8;
+  --white:#f8fafc;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:
+    radial-gradient(ellipse at 10% 0%,rgba(168,85,247,.15),transparent 35%),
+    radial-gradient(ellipse at 90% 15%,rgba(244,114,182,.12),transparent 30%),
+    var(--bg);
+  color:var(--white);
+  font-family:Segoe UI,Arial,sans-serif;
+  min-height:100vh;
+  padding:22px;
+}
+body:before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  opacity:.16;
+  background-image:radial-gradient(#f9a8d4 1px,transparent 1px);
+  background-size:34px 34px;
+}
+button,input{font:inherit}
+button{cursor:pointer}
+.wrap{max-width:1450px;margin:auto;position:relative}
+.hidden{display:none!important}
+.brand{
+  font-size:23px;font-weight:900;letter-spacing:.5px;
+  background:linear-gradient(90deg,#f9a8d4,#c4b5fd,#67e8f9);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.sub{font-size:12px;color:var(--muted);margin-top:5px}
+.card{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:17px;
+  padding:19px;
+  box-shadow:0 12px 35px rgba(0,0,0,.2);
+  backdrop-filter:blur(15px);
+}
+#loginBox{
+  max-width:410px;margin:12vh auto;
+  text-align:center;padding:34px 27px;
+}
+.login-logo{font-size:55px;margin-bottom:12px}
+.login-title{font-size:25px;font-weight:900;margin-bottom:6px}
+input{
+  width:100%;background:#080d1b;color:white;
+  border:1px solid rgba(148,163,184,.2);
+  padding:12px 14px;border-radius:10px;outline:none;
+  margin-top:9px;
+}
+input:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(244,114,182,.1)}
+.btn{
+  border:1px solid transparent;border-radius:10px;
+  padding:10px 15px;font-size:12px;font-weight:800;
+  transition:.2s;
+}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.15)}
+.primary{background:linear-gradient(120deg,#db2777,#7c3aed);color:white}
+.ghost{background:#ffffff0c;border-color:#ffffff18;color:white}
+.save{background:#16a34a22;border-color:#4ade8050;color:#4ade80}
+.top{
+  display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:15px;padding-bottom:20px;margin-bottom:20px;
+  border-bottom:1px solid var(--line);
+}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.kpis{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px;margin-bottom:19px;
+}
+.kpi{position:relative;overflow:hidden}
+.kpi:after{
+  content:"";position:absolute;width:100px;height:100px;
+  border-radius:50%;right:-35px;top:-40px;background:var(--glow);
+  filter:blur(35px);opacity:.2;
+}
+.kpi-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.kpi-number{font-size:34px;font-weight:900;margin-top:12px}
+.cyan{color:var(--cyan)}.green{color:var(--green)}
+.red{color:var(--red)}.pink{color:var(--pink)}
+.section-title{font-size:16px;font-weight:900}
+.section-sub{font-size:11px;color:var(--muted);margin-top:5px}
+.analytics-head{
+  display:flex;justify-content:space-between;align-items:center;
+  gap:12px;flex-wrap:wrap;margin-bottom:20px;
+}
+.ranges{
+  display:flex;gap:5px;flex-wrap:wrap;
+  background:#070b18;padding:5px;border:1px solid #ffffff12;border-radius:11px;
+}
+.range{
+  border:0;background:transparent;color:var(--muted);
+  padding:8px 12px;border-radius:8px;font-size:11px;font-weight:900;
+}
+.range.active{background:linear-gradient(120deg,#db2777,#7c3aed);color:white}
+.chart-grid{display:grid;grid-template-columns:2.3fr 1fr;gap:20px}
+.chart-main{height:330px;position:relative}
+.chart-pie{height:220px;position:relative}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.stat{
+  background:#080d1b;border:1px solid #ffffff12;
+  border-radius:11px;padding:12px;
+}
+.stat small{font-size:10px;color:var(--muted)}
+.stat strong{display:block;font-size:20px;margin-top:5px;color:var(--cyan)}
+.table-wrap{overflow-x:auto;margin-top:15px}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{padding:13px 12px;text-align:left;border-bottom:1px solid #ffffff0d;font-size:12px}
+th{color:var(--muted);font-size:10px;text-transform:uppercase;background:#ffffff06}
+tbody tr:hover{background:#ffffff06}
+.status{font-weight:900}
+.online{color:var(--green)}.offline{color:var(--red)}
+.url-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.url-item{display:flex;align-items:center;gap:10px}
+.url-item span{font-size:11px;color:var(--pink);font-weight:900;min-width:52px}
+.modal{
+  position:fixed;inset:0;background:#000b;z-index:99;
+  display:none;align-items:center;justify-content:center;padding:16px;
+}
+.modal.open{display:flex}
+.modal-content{
+  width:100%;max-width:650px;max-height:80vh;overflow:auto;
+  background:#0d1326;border:1px solid var(--line);border-radius:17px;padding:22px;
+}
+.bot-row{
+  display:flex;justify-content:space-between;gap:12px;
+  padding:12px 4px;border-bottom:1px solid #ffffff12;
+  font-size:12px;
+}
+.notice{font-size:12px;color:var(--muted);margin-top:12px}
+.error{color:var(--red)}
+.footer{text-align:center;color:#64748b;font-size:10px;margin:25px 0 8px}
+@media(max-width:950px){
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .chart-grid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  body{padding:12px}
+  .brand{font-size:18px}
+  .kpi-number{font-size:27px}
+  .url-grid{grid-template-columns:1fr}
+  .card{padding:14px}
+  .range{padding:7px 9px}
+  .chart-main{height:270px}
+}
+</style>
 </head>
 <body>
 
-  <div id="loginBox">
-    <div class="brand">⚡ MIYORA 10-APP ADMIN</div>
-    <div class="sub" style="margin-bottom:14px;">6-Month Analytics & Saved 10 URLs (No DB)</div>
-    <input type="password" id="passInput" placeholder="Enter Admin Password" onkeydown="if(event.key==='Enter') doLogin()" />
-    <button class="btn btn-primary" style="width:100%; margin-top:12px;" onclick="doLogin()">UNLOCK CONSOLE</button>
-  </div>
+<div class="wrap">
 
-  <div class="wrap" id="dashBox" style="display:none;">
-    <div class="top">
+<section id="loginBox" class="card">
+  <div class="login-logo">🌸</div>
+  <div class="login-title brand">MIYORA MD</div>
+  <div class="sub">SAKURA NEXUS · ADMIN ACCESS</div>
+  <input id="passInput" type="password" placeholder="Enter Admin Password">
+  <button class="btn primary" style="width:100%;margin-top:15px" onclick="doLogin()">UNLOCK CONTROL CENTER</button>
+  <p id="loginError" class="notice error"></p>
+</section>
+
+<main id="dashBox" class="hidden">
+  <header class="top">
+    <div>
+      <div class="brand">🌸 MIYORA MD CONTROL CENTER</div>
+      <div class="sub" id="lastSync">Historical analytics · 10 App monitoring</div>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" onclick="toggleUrls()">⚙ URL Manager</button>
+      <button class="btn primary" onclick="refreshAll()">↻ Refresh</button>
+      <button class="btn ghost" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="card kpi" style="--glow:var(--cyan)">
+      <div class="kpi-label">Total Bots</div>
+      <div class="kpi-number cyan" id="allBotCount">0</div>
+    </div>
+    <div class="card kpi" style="--glow:var(--green)">
+      <div class="kpi-label">Online Bots</div>
+      <div class="kpi-number green" id="onlineBotCount">0</div>
+    </div>
+    <div class="card kpi" style="--glow:var(--red)">
+      <div class="kpi-label">Offline Bots</div>
+      <div class="kpi-number red" id="offlineBotCount">0</div>
+    </div>
+    <div class="card kpi" style="--glow:var(--purple)">
+      <div class="kpi-label">Reachable Apps</div>
+      <div class="kpi-number pink" id="reachableApps">0 / 10</div>
+    </div>
+  </section>
+
+  <section class="card" id="urlCard" style="display:none;margin-bottom:19px">
+    <div class="analytics-head">
       <div>
-        <div class="brand">⚡ MIYORA MD — 10-APP COMMAND & ANALYTICS</div>
-        <div class="sub" id="lastSyncText">1-min recording · 6-month history · No database</div>
+        <div class="section-title">⚙ APP URL MANAGER</div>
+        <div class="section-sub">Manage your 10 monitoring endpoints</div>
       </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px;">
-        <button class="btn btn-ghost" onclick="toggleUrlBox()">⚙️ Saved 10 URLs</button>
-        <button class="btn btn-primary" onclick="refreshAll()">🔄 Refresh Now</button>
-        <button class="btn btn-ghost" onclick="logout()">Logout</button>
+      <button class="btn save" onclick="saveApps()">Save URLs</button>
+    </div>
+    <div class="url-grid" id="urlInputsGrid"></div>
+    <p class="notice" id="urlMessage"></p>
+  </section>
+
+  <section class="card" style="margin-bottom:19px">
+    <div class="analytics-head">
+      <div>
+        <div class="section-title">📈 HISTORICAL ANALYTICS</div>
+        <div class="section-sub" id="rangeDesc">Last 60 minutes</div>
+      </div>
+      <div class="ranges">
+        <button class="range active" data-range="1h" onclick="selectRange('1h',this)">1H</button>
+        <button class="range" data-range="24h" onclick="selectRange('24h',this)">24H</button>
+        <button class="range" data-range="7d" onclick="selectRange('7d',this)">7D</button>
+        <button class="range" data-range="1m" onclick="selectRange('1m',this)">1M</button>
+        <button class="range" data-range="2m" onclick="selectRange('2m',this)">2M</button>
+        <button class="range" data-range="6m" onclick="selectRange('6m',this)">6M</button>
       </div>
     </div>
 
-    <div class="card" id="urlConfigCard" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div>
-          <div class="lbl" style="color:var(--cyan);">SAVED 10 HEROKU APP URLS</div>
-          <div class="sub">Saved in backend memory — no need to re-enter</div>
-        </div>
-        <button class="btn btn-save" onclick="saveAppsToBackend()">💾 Save 10 URLs</button>
-      </div>
-      <div class="url-grid" id="urlInputsGrid"></div>
-    </div>
-
-    <div class="kpi-grid">
-      <div class="card" style="margin:0;">
-        <div class="lbl">All Bot Count (10 Apps)</div>
-        <div class="kpi-num c-cyan" id="allBotCount">0</div>
-      </div>
-      <div class="card" style="margin:0;">
-        <div class="lbl">Online Bots Count</div>
-        <div class="kpi-num c-green" id="onlineBotCount">0</div>
-      </div>
-      <div class="card" style="margin:0;">
-        <div class="lbl">Offline Bots Count</div>
-        <div class="kpi-num c-red" id="offlineBotCount">0</div>
-      </div>
-      <div class="card" style="margin:0;">
-        <div class="lbl">Reachable Heroku Apps</div>
-        <div class="kpi-num c-purple" id="reachableApps">0 / 10</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="analytics-header">
-        <div>
-          <div class="brand" style="font-size:17px;">📈 BOT ANALYTICS HISTORY (UP TO 6 MONTHS)</div>
-          <div class="sub" id="rangeDesc">Last 60 minutes · 1-minute interval history</div>
-        </div>
-        <div class="range-tabs">
-          <button class="tab-btn active" data-range="1m" onclick="selectRange('1m', this)">1m</button>
-          <button class="tab-btn" data-range="7d" onclick="selectRange('7d', this)">7d</button>
-          <button class="tab-btn" data-range="2m" onclick="selectRange('2m', this)">2m</button>
-          <button class="tab-btn" data-range="6m" onclick="selectRange('6m', this)">6m</button>
-        </div>
-      </div>
-
-      <div class="analytics-main">
-        <div class="chart-box-lg">
-          <canvas id="historyChart"></canvas>
-        </div>
-        <div>
-          <div class="chart-box-pie">
-            <canvas id="pieChart"></canvas>
-          </div>
-          <div class="mini-stats">
-            <div class="mini-stat">
-              <div class="lbl">Peak Online</div>
-              <div class="mini-val" style="color:var(--green);" id="peakOnlineVal">0</div>
-            </div>
-            <div class="mini-stat">
-              <div class="lbl">Avg Online</div>
-              <div class="mini-val" id="avgOnlineVal">0</div>
-            </div>
-            <div class="mini-stat">
-              <div class="lbl">Data Points</div>
-              <div class="mini-val" style="color:var(--purple);" id="pointsVal">0</div>
-            </div>
-            <div class="mini-stat">
-              <div class="lbl">Logged Mins</div>
-              <div class="mini-val" id="loggedMinsVal">0</div>
-            </div>
-          </div>
+    <div class="chart-grid">
+      <div class="chart-main"><canvas id="historyChart"></canvas></div>
+      <div>
+        <div class="chart-pie"><canvas id="pieChart"></canvas></div>
+        <div class="stats-grid">
+          <div class="stat"><small>Peak Online</small><strong id="peakOnline">0</strong></div>
+          <div class="stat"><small>Average Online</small><strong id="avgOnline">0</strong></div>
+          <div class="stat"><small>Data Points</small><strong id="dataPoints">0</strong></div>
+          <div class="stat"><small>Recorded Minutes</small><strong id="recordedMinutes">0</strong></div>
         </div>
       </div>
     </div>
+    <p class="notice" id="historyMessage">Waiting for historical data...</p>
+  </section>
 
-    <div class="card" style="padding:0; overflow:hidden;">
-      <div class="table-wrap" style="border:none;">
-        <table>
-          <thead>
-            <tr>
-              <th>App</th>
-              <th>Heroku URL</th>
-              <th>Status</th>
-              <th>Total Bots</th>
-              <th>Online Bots</th>
-              <th>Offline Bots</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="appsTableBody"></tbody>
-        </table>
+  <section class="card">
+    <div class="analytics-head">
+      <div>
+        <div class="section-title">🖥️ APPLICATION MONITOR</div>
+        <div class="section-sub">Live status of your 10 Heroku applications</div>
       </div>
+      <span class="sub" id="appCount">0 Applications</span>
     </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Application</th><th>Status</th><th>Total</th>
+            <th>Online</th><th>Offline</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="appsTableBody">
+          <tr><td colspan="6">Loading applications...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="footer">MIYORA MD 🌸 · SAKURA NEXUS CONTROL CENTER</div>
+</main>
+</div>
+
+<div class="modal" id="botsModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-content">
+    <div class="analytics-head">
+      <div class="section-title" id="modalTitle">Application Details</div>
+      <button class="btn ghost" onclick="closeModal()">✕ Close</button>
+    </div>
+    <div id="modalBody"></div>
   </div>
+</div>
 
-  <div class="modal-bg" id="botsModal" onclick="if(event.target===this) closeBotsModal()">
-    <div class="modal-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <div class="brand" style="font-size:16px;" id="modalTitle">Bots List</div>
-        <button class="btn btn-ghost" onclick="closeBotsModal()">✕ Close</button>
-      </div>
-      <div id="modalBody" style="font-size:13px; color:var(--muted);">No bot details</div>
-    </div>
-  </div>
+<script>
+'use strict';
 
-  <script>
-    let adminPass = localStorage.getItem('miyora_10app_admin_pass') || '';
-    let currentRange = '1m';
-    let latestAppsCache = [];
-    let historyChart = null;
-    let pieChart = null;
+const API = {
+  dashboard: '/api/dashboard',
+  apps: '/api/saved-apps'
+};
 
-    const RANGE_LABELS = {
-      '1m': 'Last 60 minutes · 1-minute interval history',
-      '7d': 'Last 7 days history · Hourly trend',
-      '2m': 'Last 2 months history · 6-hour trend',
-      '6m': 'Last 6 months full history · Daily trend'
-    };
+let adminPass = sessionStorage.getItem('miyora_admin_pass') || '';
+let currentRange = '1h';
+let latestApps = [];
+let historyChart = null;
+let pieChart = null;
+let refreshTimer = null;
+let isRefreshing = false;
 
-    if (adminPass) startConsole();
+const $ = id => document.getElementById(id);
 
-    function doLogin() {
-      const p = document.getElementById('passInput').value.trim();
-      if (!p) return;
-      adminPass = p;
-      localStorage.setItem('miyora_10app_admin_pass', p);
-      startConsole();
+const labels = {
+  '1h':'Last 60 minutes · Minute-by-minute history',
+  '24h':'Last 24 hours · Hourly history',
+  '7d':'Last 7 days · Daily history',
+  '1m':'Last 1 month · Daily history',
+  '2m':'Last 2 months · Daily history',
+  '6m':'Last 6 months · Daily history'
+};
+
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;',
+    '"':'&quot;', "'":'&#39;'
+  })[char]);
+}
+
+async function apiFetch(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      'x-admin-pass': adminPass
     }
+  });
 
-    function logout() {
-      localStorage.removeItem('miyora_10app_admin_pass');
-      location.reload();
-    }
+  if (response.status === 401) {
+    logout();
+    throw new Error('Unauthorized');
+  }
 
-    function startConsole() {
-      document.getElementById('loginBox').style.display = 'none';
-      document.getElementById('dashBox').style.display = 'block';
-      loadSavedAppsInputs();
-      refreshAll();
-      setInterval(refreshAll, 60000);
-    }
+  if (!response.ok) {
+    throw new Error(`Server returned ${response.status}`);
+  }
 
-    function selectRange(range, btnEl) {
-      currentRange = range;
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      if (btnEl) btnEl.classList.add('active');
-      document.getElementById('rangeDesc').textContent = RANGE_LABELS[range] || '';
-      refreshAll();
-    }
+  return response.json();
+}
 
-    function toggleUrlBox() {
-      const el = document.getElementById('urlConfigCard');
-      el.style.display = el.style.display === 'none' ? 'block' : 'none';
-    }
+function showDashboard() {
+  $('loginBox').classList.add('hidden');
+  $('dashBox').classList.remove('hidden');
+}
 
-    async function loadSavedAppsInputs() {
-      const res = await fetch('/api/saved-apps', { headers: { 'x-admin-pass': adminPass } });
-      if (res.status === 401) return logout();
-      const data = await res.json();
-      const list = data.apps || [];
+async function doLogin() {
+  const password = $('passInput').value.trim();
+  if (!password) return;
 
-      document.getElementById('urlInputsGrid').innerHTML = list.map((item, idx) => `
-        <div class="url-row">
-          <span class="url-tag">App ${String(idx + 1).padStart(2, '0')}</span>
-          <input type="text" id="appUrl_${idx}" value="${item.url || ''}" placeholder="https://..." />
-        </div>
-      `).join('');
-    }
+  adminPass = password;
+  sessionStorage.setItem('miyora_admin_pass', password);
 
-    async function saveAppsToBackend() {
-      const apps = [];
-      for (let i = 0; i < 10; i++) {
-        const el = document.getElementById(`appUrl_${i}`);
-        apps.push({
-          name: `App ${String(i + 1).padStart(2, '0')}`,
-          url: el ? el.value.trim() : ''
-        });
-      }
+  try {
+    await apiFetch(`${API.dashboard}?range=1h`);
+    $('loginError').textContent = '';
+    showDashboard();
+    await loadSavedApps();
+    await refreshAll();
 
-      const res = await fetch('/api/saved-apps', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-pass': adminPass },
-        body: JSON.stringify({ apps })
-      });
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(refreshAll, 60000);
+  } catch (error) {
+    sessionStorage.removeItem('miyora_admin_pass');
+    adminPass = '';
+    $('loginError').textContent =
+      error.message === 'Unauthorized'
+        ? 'Invalid admin password.'
+        : 'Could not connect to dashboard server.';
+  }
+}
 
-      if (res.status === 401) return logout();
-      alert('✅ 10 App URLs saved!');
-      document.getElementById('urlConfigCard').style.display = 'none';
-      refreshAll();
-    }
+function logout() {
+  sessionStorage.removeItem('miyora_admin_pass');
+  if (refreshTimer) clearInterval(refreshTimer);
+  location.reload();
+}
 
-    async function refreshAll() {
-      const res = await fetch(`/api/dashboard?range=${encodeURIComponent(currentRange)}`, {
-        headers: { 'x-admin-pass': adminPass }
-      });
-      if (res.status === 401) return logout();
-      const data = await res.json();
+$('passInput').addEventListener('keydown', event => {
+  if (event.key === 'Enter') doLogin();
+});
 
-      document.getElementById('allBotCount').textContent = data.allBotCount ?? 0;
-      document.getElementById('onlineBotCount').textContent = data.onlineBotCount ?? 0;
-      document.getElementById('offlineBotCount').textContent = data.offlineBotCount ?? 0;
-      document.getElementById('reachableApps').textContent = `${data.reachableApps ?? 0} / ${data.totalApps ?? 10}`;
-      document.getElementById('lastSyncText').textContent =
-        `Synced ${new Date().toLocaleTimeString()} · 6-Month History · No DB`;
+function toggleUrls() {
+  $('urlCard').style.display =
+    $('urlCard').style.display === 'none' ? 'block' : 'none';
+}
 
-      const sum = data.rangeSummary || {};
-      document.getElementById('peakOnlineVal').textContent = sum.peakOnline ?? 0;
-      document.getElementById('avgOnlineVal').textContent = sum.avgOnline ?? 0;
-      document.getElementById('pointsVal').textContent = sum.points ?? 0;
-      document.getElementById('loggedMinsVal').textContent = sum.totalRecordedMinutes ?? 0;
+async function loadSavedApps() {
+  try {
+    const data = await apiFetch(API.apps);
+    const apps = Array.isArray(data.apps) ? data.apps : [];
 
-      latestAppsCache = data.apps || [];
+    $('urlInputsGrid').innerHTML = Array.from({length:10}, (_, i) => {
+      const item = apps[i] || {};
+      return `
+        <label class="url-item">
+          <span>APP ${String(i+1).padStart(2,'0')}</span>
+          <input id="appUrl_${i}" type="url"
+            placeholder="https://your-app.herokuapp.com"
+            value="${escapeHTML(item.url || '')}">
+        </label>`;
+    }).join('');
+  } catch (error) {
+    $('urlMessage').textContent = 'Could not load saved URLs.';
+  }
+}
 
-      document.getElementById('appsTableBody').innerHTML = latestAppsCache.map((a, idx) => `
-        <tr>
-          <td><b>${a.appName}</b></td>
-          <td style="font-size:12px; color:var(--muted);">${a.url || '-'}</td>
-          <td><span class="${a.reachable ? 'st-on' : 'st-off'}">${a.status}</span></td>
-          <td><b>${a.totalBots}</b></td>
-          <td class="st-on">${a.onlineBots}</td>
-          <td class="st-off">${a.offlineBots}</td>
-          <td><button class="btn btn-view" onclick="openBotsModal(${idx})">View Bots</button></td>
-        </tr>
-      `).join('');
+async function saveApps() {
+  const apps = [];
 
-      drawCharts(data.series || [], data.onlineBotCount ?? 0, data.offlineBotCount ?? 0);
-    }
+  for (let i=0; i<10; i++) {
+    const url = $(`appUrl_${i}`).value.trim();
 
-    function drawCharts(series, online, offline) {
-      if (historyChart) historyChart.destroy();
-      if (pieChart) pieChart.destroy();
-
-      historyChart = new Chart(document.getElementById('historyChart'), {
-        type: 'line',
-        data: {
-          labels: series.map(s => s.label),
-          datasets: [
-            {
-              label: 'All Bots',
-              data: series.map(s => s.allBotCount),
-              borderColor: '#38bdf8',
-              backgroundColor: 'rgba(56,189,248,0.14)',
-              fill: true,
-              tension: 0.3,
-              pointRadius: series.length > 45 ? 0 : 3
-            },
-            {
-              label: 'Online Bots',
-              data: series.map(s => s.onlineBotCount),
-              borderColor: '#22c55e',
-              backgroundColor: 'rgba(34,197,94,0.1)',
-              fill: true,
-              tension: 0.3,
-              pointRadius: series.length > 45 ? 0 : 3
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: '#e2e8f0', font: { size: 12 } } } },
-          scales: {
-            x: { ticks: { color: '#94a3b8', maxTicksLimit: 12 }, grid: { color: 'rgba(148,163,184,0.08)' } },
-            y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }
-          }
+    if (url) {
+      try {
+        const parsed = new URL(url);
+        if (!['https:','http:'].includes(parsed.protocol)) {
+          throw new Error('Invalid protocol');
         }
-      });
-
-      pieChart = new Chart(document.getElementById('pieChart'), {
-        type: 'doughnut',
-        data: {
-          labels: ['Online Bots', 'Offline Bots'],
-          datasets: [{
-            data: [online, offline],
-            backgroundColor: ['#22c55e', '#f43f5e'],
-            borderWidth: 0
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { color: '#e2e8f0' } } }
-        }
-      });
-    }
-
-    function openBotsModal(idx) {
-      const appObj = latestAppsCache[idx];
-      if (!appObj) return;
-      document.getElementById('modalTitle').textContent = `${appObj.appName} — Bots (${appObj.onlineBots} Online / ${appObj.totalBots} Total)`;
-
-      if (Array.isArray(appObj.botsList) && appObj.botsList.length > 0) {
-        document.getElementById('modalBody').innerHTML = appObj.botsList.map(b => {
-          const num = b.ownerNumber || b.number || b.id || 'Unknown';
-          const st = b.online || b.status === 1 ? '<span class="st-on">Online</span>' : '<span class="st-off">Offline</span>';
-          return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.12);color:#e2e8f0;">
-            <span>+${num}</span><span>${st}</span>
-          </div>`;
-        }).join('');
-      } else {
-        document.getElementById('modalBody').innerHTML = `
-          <p style="color:#e2e8f0; margin-bottom:8px;">URL: <code>${appObj.url}</code></p>
-          <p>App Status: <b>${appObj.status}</b></p>
-          <p>Total Bots: <b>${appObj.totalBots}</b> · Online: <b class="st-on">${appObj.onlineBots}</b> · Offline: <b class="st-off">${appObj.offlineBots}</b></p>
-          ${appObj.error ? `<p style="color:var(--red); margin-top:8px;">Note: ${appObj.error}</p>` : ''}
-        `;
+      } catch {
+        $('urlMessage').textContent = `Invalid URL in App ${i+1}.`;
+        return;
       }
-
-      document.getElementById('botsModal').style.display = 'flex';
     }
 
-    function closeBotsModal() {
-      document.getElementById('botsModal').style.display = 'none';
+    apps.push({
+      name:`App ${String(i+1).padStart(2,'0')}`,
+      url
+    });
+  }
+
+  try {
+    await apiFetch(API.apps, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({apps})
+    });
+
+    $('urlMessage').textContent = '10 app URLs saved successfully.';
+    await refreshAll();
+  } catch (error) {
+    $('urlMessage').textContent = 'Failed to save URLs.';
+  }
+}
+
+function selectRange(range, button) {
+  currentRange = range;
+
+  document.querySelectorAll('.range').forEach(el =>
+    el.classList.remove('active')
+  );
+
+  button.classList.add('active');
+  $('rangeDesc').textContent = labels[range];
+
+  refreshAll();
+}
+
+async function refreshAll() {
+  if (isRefreshing || !adminPass) return;
+  isRefreshing = true;
+
+  try {
+    $('historyMessage').textContent = 'Loading analytics...';
+
+    const data = await apiFetch(
+      `${API.dashboard}?range=${encodeURIComponent(currentRange)}`
+    );
+
+    $('allBotCount').textContent = data.allBotCount ?? 0;
+    $('onlineBotCount').textContent = data.onlineBotCount ?? 0;
+    $('offlineBotCount').textContent = data.offlineBotCount ?? 0;
+    $('reachableApps').textContent =
+      `${data.reachableApps ?? 0} / ${data.totalApps ?? 10}`;
+
+    $('lastSync').textContent =
+      `Last synced: ${new Date().toLocaleTimeString()} · Historical analytics`;
+
+    const summary = data.rangeSummary || {};
+
+    $('peakOnline').textContent = summary.peakOnline ?? 0;
+    $('avgOnline').textContent = summary.avgOnline ?? 0;
+    $('dataPoints').textContent = summary.points ?? 0;
+    $('recordedMinutes').textContent =
+      summary.totalRecordedMinutes ?? 0;
+
+    latestApps = Array.isArray(data.apps) ? data.apps : [];
+    $('appCount').textContent = `${latestApps.length} Applications`;
+
+    renderApps();
+    drawCharts(
+      Array.isArray(data.series) ? data.series : [],
+      data.onlineBotCount ?? 0,
+      data.offlineBotCount ?? 0
+    );
+
+    $('historyMessage').textContent =
+      summary.points
+        ? `${summary.points} historical records available for this period.`
+        : 'No historical records available yet.';
+
+  } catch (error) {
+    if (error.message !== 'Unauthorized') {
+      $('historyMessage').textContent =
+        'Could not load analytics. Check the backend connection.';
     }
-  </script>
+  } finally {
+    isRefreshing = false;
+  }
+}
+
+function renderApps() {
+  $('appsTableBody').innerHTML = latestApps.map((app, index) => `
+    <tr>
+      <td><b>${escapeHTML(app.appName || `App ${index+1}`)}</b></td>
+      <td class="status ${app.reachable ? 'online':'offline'}">
+        ${escapeHTML(app.status || 'Unknown')}
+      </td>
+      <td>${Number(app.totalBots) || 0}</td>
+      <td class="online">${Number(app.onlineBots) || 0}</td>
+      <td class="offline">${Number(app.offlineBots) || 0}</td>
+      <td>
+        <button class="btn ghost" onclick="openModal(${index})">
+          View Details
+        </button>
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="6">No applications configured.</td></tr>';
+}
+
+function drawCharts(series, online, offline) {
+  if (historyChart) historyChart.destroy();
+  if (pieChart) pieChart.destroy();
+
+  historyChart = new Chart($('historyChart'), {
+    type:'line',
+    data:{
+      labels:series.map(item => item.label),
+      datasets:[
+        {
+          label:'All Bots',
+          data:series.map(item => item.allBotCount),
+          borderColor:'#67e8f9',
+          backgroundColor:'rgba(103,232,249,.08)',
+          fill:true,tension:.35,
+          pointRadius:series.length > 50 ? 0 : 2
+        },
+        {
+          label:'Online Bots',
+          data:series.map(item => item.onlineBotCount),
+          borderColor:'#4ade80',
+          backgroundColor:'rgba(74,222,128,.08)',
+          fill:true,tension:.35,
+          pointRadius:series.length > 50 ? 0 : 2
+        },
+        {
+          label:'Offline Bots',
+          data:series.map(item => item.offlineBotCount),
+          borderColor:'#fb7185',
+          backgroundColor:'transparent',
+          fill:false,tension:.35,
+          pointRadius:series.length > 50 ? 0 : 2
+        }
+      ]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      interaction:{intersect:false,mode:'index'},
+      plugins:{
+        legend:{labels:{color:'#e2e8f0',usePointStyle:true}}
+      },
+      scales:{
+        x:{
+          ticks:{color:'#94a3b8',maxTicksLimit:10},
+          grid:{color:'rgba(148,163,184,.06)'}
+        },
+        y:{
+          beginAtZero:true,
+          ticks:{color:'#94a3b8',precision:0},
+          grid:{color:'rgba(148,163,184,.07)'}
+        }
+      }
+    }
+  });
+
+  pieChart = new Chart($('pieChart'), {
+    type:'doughnut',
+    data:{
+      labels:['Online','Offline'],
+      datasets:[{
+        data:[online,offline],
+        backgroundColor:['#4ade80','#fb7185'],
+        borderWidth:0,
+        hoverOffset:7
+      }]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      cutout:'72%',
+      plugins:{
+        legend:{
+          position:'bottom',
+          labels:{color:'#e2e8f0',padding:18,usePointStyle:true}
+        }
+      }
+    }
+  });
+}
+
+function openModal(index) {
+  const app = latestApps[index];
+  if (!app) return;
+
+  $('modalTitle').textContent =
+    `${app.appName || 'Application'} — Details`;
+
+  const bots = Array.isArray(app.botsList) ? app.botsList : [];
+
+  if (bots.length) {
+    $('modalBody').innerHTML = bots.map(bot => {
+      const number = bot.ownerNumber || bot.number || bot.id || 'Unknown';
+      const isOnline = Boolean(bot.online || bot.status === 1);
+
+      return `
+        <div class="bot-row">
+          <span>${escapeHTML(number)}</span>
+          <strong class="${isOnline ? 'online':'offline'}">
+            ${isOnline ? '● Online':'● Offline'}
+          </strong>
+        </div>`;
+    }).join('');
+  } else {
+    $('modalBody').innerHTML = `
+      <p class="notice">URL: ${escapeHTML(app.url || '-')}</p>
+      <p class="notice">Status: ${escapeHTML(app.status || 'Unknown')}</p>
+      <p class="notice">Total Bots: ${Number(app.totalBots)||0}</p>
+      <p class="notice">Online: ${Number(app.onlineBots)||0}</p>
+      <p class="notice">Offline: ${Number(app.offlineBots)||0}</p>
+      ${app.error ? `<p class="notice error">${escapeHTML(app.error)}</p>` : ''}
+    `;
+  }
+
+  $('botsModal').classList.add('open');
+}
+
+function closeModal() {
+  $('botsModal').classList.remove('open');
+}
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeModal();
+});
+
+if (adminPass) {
+  doLogin();
+}
+</script>
 </body>
 </html>
+```
