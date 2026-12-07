@@ -1,5 +1,5 @@
 {
-  "name": "miyora-multi-url-session-counter",
+  "name": "miyora-10app-admin",
   "version": "1.0.0",
   "type": "module",
   "main": "index.js",
@@ -7,6 +7,7 @@
     "start": "node index.js"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "fs-extra": "^11.2.0"
   }
 }
