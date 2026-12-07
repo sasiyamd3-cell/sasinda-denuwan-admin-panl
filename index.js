@@ -12,9 +12,13 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASS = process.env.ADMIN_PASS || 'miyora2026';
-const SAVED_APPS_FILE = path.join(__dirname, 'saved-apps.json');
 
-const DEFAULT_TEN_APPS = [
+const HISTORY_FILE = path.join(__dirname, 'analytics-history.json');
+
+const RETENTION_MS = 186 * 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+
+let savedApps = [
     { name: 'App 01', url: 'https://miy-1-7f62e38edf99.herokuapp.com' },
     { name: 'App 02', url: 'https://miy-2-f0e2b58424c5.herokuapp.com' },
     { name: 'App 03', url: 'https://miy-3-14860214841f.herokuapp.com' },
@@ -27,8 +31,8 @@ const DEFAULT_TEN_APPS = [
     { name: 'App 10', url: 'https://miy-10-e22c388b59cf.herokuapp.com' }
 ];
 
-// History log for analytics chart (last 30 checks)
-const analyticsHistory = [];
+let historyCache = [];
+let lastDiskSaveMinute = 0;
 
 const authCheck = (req, res, next) => {
     const pass = req.headers['x-admin-pass'] || req.query.pass;
@@ -49,29 +53,120 @@ const normalizeUrl = (raw = '') => {
     }
 };
 
-const loadSavedApps = async () => {
-    try {
-        if (await fs.pathExists(SAVED_APPS_FILE)) {
-            const data = await fs.readJson(SAVED_APPS_FILE);
-            if (Array.isArray(data) && data.length > 0) {
-                return data.slice(0, 10).map((item, idx) => ({
-                    name: item.name || `App ${String(idx + 1).padStart(2, '0')}`,
-                    url: normalizeUrl(item.url)
-                }));
-            }
-        }
-    } catch {}
-    await fs.writeJson(SAVED_APPS_FILE, DEFAULT_TEN_APPS, { spaces: 2 });
-    return DEFAULT_TEN_APPS;
+const pruneHistory = (list) => {
+    const cutoff = Date.now() - RETENTION_MS;
+    return (Array.isArray(list) ? list : []).filter((p) => Number(p.ts) >= cutoff);
 };
 
-const saveSavedApps = async (appsList) => {
-    const clean = appsList.slice(0, 10).map((item, idx) => ({
-        name: String(item.name || `App ${String(idx + 1).padStart(2, '0')}`).trim(),
-        url: normalizeUrl(item.url)
-    }));
-    await fs.writeJson(SAVED_APPS_FILE, clean, { spaces: 2 });
-    return clean;
+const loadHistoryFromDisk = async () => {
+    try {
+        if (await fs.pathExists(HISTORY_FILE)) {
+            const raw = await fs.readJson(HISTORY_FILE);
+            historyCache = pruneHistory(raw);
+            return historyCache;
+        }
+    } catch {}
+    historyCache = [];
+    return historyCache;
+};
+
+const recordMinuteSnapshot = async ({ allBotCount, onlineBotCount, offlineBotCount, reachableApps }) => {
+    const now = Date.now();
+    const minuteBucket = Math.floor(now / MINUTE_MS) * MINUTE_MS;
+
+    const point = {
+        ts: minuteBucket,
+        allBotCount,
+        onlineBotCount,
+        offlineBotCount,
+        reachableApps
+    };
+
+    const existingIdx = historyCache.findIndex((item) => item.ts === minuteBucket);
+    if (existingIdx >= 0) {
+        historyCache[existingIdx] = point;
+    } else {
+        historyCache.push(point);
+    }
+
+    historyCache = pruneHistory(historyCache);
+
+    if (lastDiskSaveMinute !== minuteBucket) {
+        lastDiskSaveMinute = minuteBucket;
+        try {
+            await fs.writeJson(HISTORY_FILE, historyCache);
+        } catch {}
+    }
+
+    return historyCache.length;
+};
+
+const filterHistoryByRange = (range = '1m') => {
+    const now = Date.now();
+    let windowMs = 60 * MINUTE_MS;
+    let bucketMs = MINUTE_MS;
+
+    if (range === '7d') {
+        windowMs = 7 * 24 * 60 * 60 * 1000;
+        bucketMs = 60 * 60 * 1000;
+    } else if (range === '2m') {
+        windowMs = 60 * 24 * 60 * 60 * 1000;
+        bucketMs = 6 * 60 * 60 * 1000;
+    } else if (range === '6m') {
+        windowMs = 180 * 24 * 60 * 60 * 1000;
+        bucketMs = 24 * 60 * 60 * 1000;
+    }
+
+    const cutoff = now - windowMs;
+    const rawSlice = historyCache.filter((p) => Number(p.ts) >= cutoff);
+
+    if (range === '1m') {
+        return rawSlice.map((p) => ({
+            ts: p.ts,
+            label: new Date(p.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            allBotCount: p.allBotCount,
+            onlineBotCount: p.onlineBotCount,
+            offlineBotCount: p.offlineBotCount
+        }));
+    }
+
+    const buckets = new Map();
+    for (const p of rawSlice) {
+        const bTs = Math.floor(Number(p.ts) / bucketMs) * bucketMs;
+        const prev = buckets.get(bTs) || {
+            ts: bTs,
+            count: 0,
+            sumAll: 0,
+            sumOnline: 0,
+            sumOffline: 0,
+            maxOnline: 0
+        };
+        prev.count += 1;
+        prev.sumAll += Number(p.allBotCount || 0);
+        prev.sumOnline += Number(p.onlineBotCount || 0);
+        prev.sumOffline += Number(p.offlineBotCount || 0);
+        prev.maxOnline = Math.max(prev.maxOnline, Number(p.onlineBotCount || 0));
+        buckets.set(bTs, prev);
+    }
+
+    return Array.from(buckets.values())
+        .sort((a, b) => a.ts - b.ts)
+        .map((b) => {
+            const dt = new Date(b.ts);
+            const label =
+                range === '7d'
+                    ? `${dt.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    : dt.toLocaleDateString([], { month: 'short', day: 'numeric' });
+
+            return {
+                ts: b.ts,
+                label,
+                allBotCount: Math.round(b.sumAll / b.count),
+                onlineBotCount: Math.round(b.sumOnline / b.count),
+                offlineBotCount: Math.round(b.sumOffline / b.count),
+                peakOnline: b.maxOnline
+            };
+        });
 };
 
 const fetchSingleAppStatus = async (appEntry, index) => {
@@ -162,7 +257,6 @@ const fetchSingleAppStatus = async (appEntry, index) => {
                 };
             }
 
-            // App responded HTTP 200 (e.g., "/" health text)
             return {
                 index: index + 1,
                 appName: appLabel,
@@ -175,9 +269,7 @@ const fetchSingleAppStatus = async (appEntry, index) => {
                 botsList: [],
                 error: null
             };
-        } catch (err) {
-            // Try next endpoint
-        }
+        } catch {}
     }
 
     return {
@@ -194,10 +286,9 @@ const fetchSingleAppStatus = async (appEntry, index) => {
     };
 };
 
-const runFullTenAppCheck = async () => {
-    const appsConfig = await loadSavedApps();
+const runFullTenAppCheck = async (range = '1m') => {
     const results = await Promise.all(
-        appsConfig.map((entry, i) => fetchSingleAppStatus(entry, i))
+        savedApps.map((entry, i) => fetchSingleAppStatus(entry, i))
     );
 
     let allBotCount = 0;
@@ -212,56 +303,59 @@ const runFullTenAppCheck = async () => {
         if (r.reachable) reachableApps++;
     }
 
-    const point = {
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    const totalRecordedMinutes = await recordMinuteSnapshot({
         allBotCount,
         onlineBotCount,
-        offlineBotCount
-    };
+        offlineBotCount,
+        reachableApps
+    });
 
-    analyticsHistory.push(point);
-    if (analyticsHistory.length > 30) analyticsHistory.shift();
+    const series = filterHistoryByRange(range);
+    const peakOnlineInRange = series.reduce((m, x) => Math.max(m, Number(x.onlineBotCount || 0)), 0);
+    const avgOnlineInRange = series.length
+        ? Math.round(series.reduce((s, x) => s + Number(x.onlineBotCount || 0), 0) / series.length)
+        : 0;
 
     return {
         timestamp: new Date().toISOString(),
+        range,
         totalApps: results.length,
         reachableApps,
         allBotCount,
         onlineBotCount,
         offlineBotCount,
         apps: results,
-        analyticsHistory
+        series,
+        rangeSummary: {
+            points: series.length,
+            peakOnline: peakOnlineInRange,
+            avgOnline: avgOnlineInRange,
+            totalRecordedMinutes
+        }
     };
 };
 
-// Saved 10 URLs ගන්න
-app.get('/api/saved-apps', authCheck, async (req, res) => {
-    try {
-        const apps = await loadSavedApps();
-        res.json({ apps });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
+app.get('/api/saved-apps', authCheck, (req, res) => {
+    res.json({ apps: savedApps });
 });
 
-// 10 URLs Backend file එකේ Save කරන්න
-app.post('/api/saved-apps', authCheck, async (req, res) => {
-    try {
-        const incoming = Array.isArray(req.body?.apps) ? req.body.apps : [];
-        if (incoming.length === 0) {
-            return res.status(400).json({ error: 'Apps array is required' });
-        }
-        const saved = await saveSavedApps(incoming);
-        res.json({ ok: true, apps: saved });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
+app.post('/api/saved-apps', authCheck, (req, res) => {
+    const incoming = Array.isArray(req.body?.apps) ? req.body.apps : [];
+    if (incoming.length === 0) {
+        return res.status(400).json({ error: 'Apps array is required' });
     }
+    savedApps = incoming.slice(0, 10).map((item, idx) => ({
+        name: String(item.name || `App ${String(idx + 1).padStart(2, '0')}`).trim(),
+        url: normalizeUrl(item.url)
+    }));
+    res.json({ ok: true, apps: savedApps });
 });
 
-// Backend හරහා App 10 check කරලා counts + analytics return කරන endpoint එක
 app.get('/api/dashboard', authCheck, async (req, res) => {
     try {
-        const data = await runFullTenAppCheck();
+        const allowed = ['1m', '7d', '2m', '6m'];
+        const range = allowed.includes(req.query.range) ? req.query.range : '1m';
+        const data = await runFullTenAppCheck(range);
         res.json(data);
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -272,6 +366,14 @@ app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(PORT, () => {
-    console.log(`🚀 MIYORA 10-App Admin Panel running on port ${PORT}`);
+loadHistoryFromDisk().then(() => {
+    setInterval(async () => {
+        try {
+            await runFullTenAppCheck('1m');
+        } catch {}
+    }, MINUTE_MS);
+
+    app.listen(PORT, () => {
+        console.log(`🚀 MIYORA 10-App Admin Panel (No DB) running on port ${PORT}`);
+    });
 });
